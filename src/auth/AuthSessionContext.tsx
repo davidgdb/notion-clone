@@ -20,16 +20,37 @@ export const AuthSessionProvider = ({children}: AuthSessionProviderProps) => {
 
 	useEffect(() => {
 		const auth = async () => {
-			const {data, error } = await supabase.auth.getSession()
+			console.log('Checking for magic link session...');
+
+			// If the URL contains a hash with access_token or type=magiclink, process it
+			if (window.location.hash && (window.location.hash.includes('access_token') || window.location.hash.includes('type=magiclink'))) {
+				console.log('Processing magic link hash...');
+				const { data, error } = await supabase.auth.exchangeCodeForSession(window.location.href);
+				if (error) {
+					console.error('Error exchanging code for session:', error);
+				} else {
+					console.log('Session from magic link:', data.session);
+					setSession(data.session);
+					setLoading(false);
+					// Remove the hash from the URL
+					window.location.hash = '';
+					return;
+				}
+			}
+
+			// Otherwise, get the current session
+			const { data, error } = await supabase.auth.getSession();
 			if(data.session){
+				console.log('Found existing session:', data.session);
 				setSession(data.session)
 				setLoading(false)
 			} else {
-				console.log(error)
+				console.log('No existing session found:', error)
 			}
 		}
 		auth()
-		supabase.auth.onAuthStateChange((_event, session) => {
+		supabase.auth.onAuthStateChange((event, session) => {
+			console.log('Auth state changed:', event, session);
 			setSession(session)
 			setLoading(false)
 		})
